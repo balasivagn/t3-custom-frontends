@@ -169,9 +169,13 @@ export function SkipperDock() {
     if (!docked) return;
     const root = document.getElementById("root");
     if (root === null) return;
+    // Panels such as the desktop browser re-measure on window resize, not when the app shifts sideways.
+    const remeasure = () => requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
     root.style.paddingInlineEnd = `${dockWidth}px`;
+    remeasure();
     return () => {
       root.style.paddingInlineEnd = "";
+      remeasure();
     };
   }, [docked, dockWidth]);
 
