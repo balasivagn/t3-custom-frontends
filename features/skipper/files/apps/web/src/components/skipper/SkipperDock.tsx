@@ -9,8 +9,19 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowUpRightIcon, MinusIcon, SailboatIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  ArrowUpRightIcon,
+  MinusIcon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  SailboatIcon,
+} from "lucide-react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useScratchProject } from "../../hooks/useScratchProject";
@@ -46,11 +57,22 @@ Rules, every time:
 
 Reply now with one short line saying you are ready, and nothing else.`;
 
+type SkipperMode = "float" | "dock";
+
 interface StoredSkipper {
   readonly environmentId?: EnvironmentId;
   readonly threadId?: ThreadId;
   readonly open?: boolean;
+  readonly mode?: SkipperMode;
+  readonly floatWidth?: number;
+  readonly floatHeight?: number;
+  readonly dockWidth?: number;
 }
+
+const MIN_WIDTH = 320;
+const MIN_HEIGHT = 360;
+const MAX_DOCK_WIDTH = 640;
+const WIDE_QUERY = "(min-width: 1400px)";
 
 function readStored(): StoredSkipper {
   try {
@@ -62,6 +84,38 @@ function readStored(): StoredSkipper {
 
 function writeStored(patch: StoredSkipper) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readStored(), ...patch }));
+}
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(Math.max(min, max), value));
+
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useWideWindow(): boolean {
+  return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches);
+}
+
+/** Drags a handle; `onMove` gets how far the pointer moved left and up since the press. */
+function startDrag(
+  event: ReactPointerEvent,
+  onMove: (left: number, up: number) => void,
+  onEnd: () => void,
+) {
+  event.preventDefault();
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const move = (next: PointerEvent) => onMove(startX - next.clientX, startY - next.clientY);
+  const end = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    onEnd();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
 }
 
 /** The Skipper thread: the one Skipper made, else any live thread titled "Skipper". */
@@ -78,13 +132,36 @@ function useSkipperThreadRef(storedThreadId: ThreadId | undefined): ScopedThread
 
 export function SkipperDock() {
   const gt = useGT();
-  const [open, setOpenState] = useState(() => readStored().open ?? false);
-  const [storedThreadId, setStoredThreadId] = useState(() => readStored().threadId);
+  const [stored] = useState(readStored);
+  const [open, setOpenState] = useState(stored.open ?? false);
+  const [storedThreadId, setStoredThreadId] = useState(stored.threadId);
+  const [mode, setModeState] = useState<SkipperMode>(stored.mode ?? "float");
+  const [floatWidth, setFloatWidth] = useState(stored.floatWidth ?? 420);
+  const [floatHeight, setFloatHeight] = useState(stored.floatHeight ?? 600);
+  const [dockWidth, setDockWidth] = useState(stored.dockWidth ?? 400);
+  const wide = useWideWindow();
+  const docked = open && wide && mode === "dock";
+  const threadRef = useSkipperThreadRef(storedThreadId);
+
   const setOpen = (next: boolean) => {
     setOpenState(next);
     writeStored({ open: next });
   };
-  const threadRef = useSkipperThreadRef(storedThreadId);
+  const setMode = (next: SkipperMode) => {
+    setModeState(next);
+    writeStored({ mode: next });
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a docked Skipper pushes the app over by padding the React root, which this component does not render
+  useEffect(() => {
+    if (!docked) return;
+    const root = document.getElementById("root");
+    if (root === null) return;
+    root.style.paddingInlineEnd = `${dockWidth}px`;
+    return () => {
+      root.style.paddingInlineEnd = "";
+    };
+  }, [docked, dockWidth]);
 
   if (!open) {
     return (
@@ -99,22 +176,92 @@ export function SkipperDock() {
     );
   }
 
+  const resizeFloat = (event: ReactPointerEvent) => {
+    const width = floatWidth;
+    const height = floatHeight;
+    let next = { width, height };
+    startDrag(
+      event,
+      (left, up) => {
+        next = {
+          width: Math.round(clamp(width + left, MIN_WIDTH, window.innerWidth - 32)),
+          height: Math.round(clamp(height + up, MIN_HEIGHT, window.innerHeight - 32)),
+        };
+        setFloatWidth(next.width);
+        setFloatHeight(next.height);
+      },
+      () => writeStored({ floatWidth: next.width, floatHeight: next.height }),
+    );
+  };
+  const resizeDock = (event: ReactPointerEvent) => {
+    const width = dockWidth;
+    let next = width;
+    startDrag(
+      event,
+      (left) => {
+        next = Math.round(
+          clamp(width + left, MIN_WIDTH, Math.min(MAX_DOCK_WIDTH, window.innerWidth * 0.4)),
+        );
+        setDockWidth(next);
+      },
+      () => writeStored({ dockWidth: next }),
+    );
+  };
+
+  const body = threadRef ? (
+    <SkipperChat threadRef={threadRef} />
+  ) : (
+    <SkipperSetup
+      onStarted={(environmentId, threadId) => {
+        writeStored({ environmentId, threadId });
+        setStoredThreadId(threadId);
+      }}
+    />
+  );
+  const header = (
+    <SkipperHeader
+      threadRef={threadRef}
+      docked={docked}
+      canDock={wide}
+      onToggleDock={() => setMode(docked ? "float" : "dock")}
+      onMinimize={() => setOpen(false)}
+    />
+  );
+
+  if (docked) {
+    return (
+      <section
+        aria-label={gt`Skipper`}
+        className="fixed top-0 right-0 bottom-0 z-40 flex flex-col border-l border-border bg-background"
+        style={{ width: dockWidth }}
+      >
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={gt`Resize Skipper`}
+          onPointerDown={resizeDock}
+          className="absolute inset-y-0 -left-1 z-10 w-2 cursor-ew-resize hover:bg-ring/40"
+        />
+        {header}
+        {body}
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={gt`Skipper`}
-      className="fixed right-4 bottom-4 z-40 flex h-[min(600px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
+      className="fixed right-4 bottom-4 z-40 flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
+      style={{ width: floatWidth, height: floatHeight }}
     >
-      <SkipperHeader threadRef={threadRef} onMinimize={() => setOpen(false)} />
-      {threadRef ? (
-        <SkipperChat threadRef={threadRef} />
-      ) : (
-        <SkipperSetup
-          onStarted={(environmentId, threadId) => {
-            writeStored({ environmentId, threadId });
-            setStoredThreadId(threadId);
-          }}
-        />
-      )}
+      <div
+        role="separator"
+        aria-label={gt`Resize Skipper`}
+        onPointerDown={resizeFloat}
+        className="absolute top-0 left-0 z-10 size-4 cursor-nwse-resize rounded-tl-xl hover:bg-ring/40"
+      />
+      {header}
+      {body}
     </section>
   );
 }
@@ -127,6 +274,9 @@ function useOpenThreadPage() {
 
 function SkipperHeader(props: {
   readonly threadRef: ScopedThreadRef | null;
+  readonly docked: boolean;
+  readonly canDock: boolean;
+  readonly onToggleDock: () => void;
   readonly onMinimize: () => void;
 }) {
   const gt = useGT();
@@ -138,6 +288,16 @@ function SkipperHeader(props: {
       <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
         <T>Skipper</T>
       </h2>
+      {props.canDock ? (
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={props.docked ? gt`Float Skipper` : gt`Dock Skipper as a sidebar`}
+          onClick={props.onToggleDock}
+        >
+          {props.docked ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
+        </Button>
+      ) : null}
       {threadRef ? (
         <Button
           variant="ghost-muted"
@@ -184,7 +344,10 @@ function SkipperChat({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   };
   return (
     // The attribute is how the embedded chat knows the keyboard is meant for it.
-    <div data-side-chat-pane className="flex min-h-0 flex-1 flex-col">
+    <div
+      data-side-chat-pane={threadRef.threadId}
+      className="flex min-h-0 flex-1 flex-col [&_.chat-composer-lane]:px-2 [&_.messages-timeline-scroll]:px-2"
+    >
       <BackgroundThreadContext value>
         <ComposerHandleContext value={null}>
           <ChatView
