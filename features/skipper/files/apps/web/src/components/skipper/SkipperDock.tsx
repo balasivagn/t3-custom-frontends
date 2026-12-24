@@ -4,9 +4,15 @@
  * "Do it / Not now" questions render exactly as in any thread. Local addition for t3-manager;
  * kept in this one file plus a single mount line in routes/_chat.tsx so rebases stay small.
  */
+import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import {
+  ProviderInstanceId,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
@@ -29,6 +35,7 @@ import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
+import { primaryServerProvidersAtom } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useThreadPopout } from "../../threadPopoutStore";
@@ -40,6 +47,11 @@ import { BackgroundThreadContext } from "../chat/backgroundThread";
 
 const SKIPPER_TITLE = "Skipper";
 const STORAGE_KEY = "t3-manager.skipper";
+const SKIPPER_MODEL = {
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  model: "claude-sonnet-5-6",
+};
+const SKIPPER_RUNTIME_MODE = "full-access";
 
 export const SKIPPER_INSTRUCTIONS = `You are Skipper, my master T3 Code agent. Your only job is to manage my T3 Code threads with your T3 Code tools. Do not edit code or files in any project.
 
@@ -375,10 +387,19 @@ function SkipperSetup(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Skipper uses the model of your most recent thread, as a new thread would.
-  const modelSelection = shells
-    .filter((shell) => shell.environmentId === environmentId)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
+  const providers = useAtomValue(primaryServerProvidersAtom);
+  const sonnetAvailable = providers.some(
+    (provider) =>
+      provider.instanceId === SKIPPER_MODEL.instanceId &&
+      provider.enabled &&
+      provider.models.some((model) => model.slug === SKIPPER_MODEL.model),
+  );
+  // Sonnet 5.6 by default; without Claude here, the model of your most recent thread.
+  const modelSelection = sonnetAvailable
+    ? SKIPPER_MODEL
+    : shells
+        .filter((shell) => shell.environmentId === environmentId)
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
 
   const start = async () => {
     if (environmentId === null || modelSelection === undefined) {
@@ -404,14 +425,14 @@ function SkipperSetup(props: {
             attachments: [],
           },
           modelSelection,
-          runtimeMode: "approval-required",
+          runtimeMode: SKIPPER_RUNTIME_MODE,
           interactionMode: "default",
           bootstrap: {
             createThread: {
               projectId: project.id,
               title: SKIPPER_TITLE,
               modelSelection,
-              runtimeMode: "approval-required",
+              runtimeMode: SKIPPER_RUNTIME_MODE,
               interactionMode: "default",
               branch: null,
               worktreePath: null,
