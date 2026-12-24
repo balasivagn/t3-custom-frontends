@@ -1,0 +1,6 @@
+# The script's own T3 Code checkout, the finished build, and this machine's feature choice.
+/.t3code/
+/dist/
+/dist.next/
+/dist.old/
+/.features

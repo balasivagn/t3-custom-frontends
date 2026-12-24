@@ -1,0 +1,21 @@
+diff --git a/apps/web/src/components/pullRequest/PullRequestListGroups.tsx b/apps/web/src/components/pullRequest/PullRequestListGroups.tsx
+index a7e9ed5..5296ab6 100644
+--- a/apps/web/src/components/pullRequest/PullRequestListGroups.tsx
++++ b/apps/web/src/components/pullRequest/PullRequestListGroups.tsx
+@@ -11,6 +11,7 @@ import {
+   type EnvironmentPullRequestEntry,
+   type PullRequestGroup,
+ } from "./pullRequestList.logic";
++import { PullRequestRowThreads } from "../pr-threads/PullRequestRowThreads";
+ import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
+ import {
+   PullRequestSpeedModeProvider,
+@@ -137,6 +138,8 @@ export function PullRequestListGroups({
+                     sweeping={sweepingKeys.has(entryKey)}
+                     onCloseSweepStart={onCloseSweepStart}
+                   />
++                  {/* t3-custom-frontends: threads behind this pull request */}
++                  <PullRequestRowThreads entry={entry} environmentLabels={environmentLabels} />
+                 </Fragment>
+               );
+             })}
