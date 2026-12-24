@@ -346,7 +346,7 @@ function SkipperChat({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
     // The attribute is how the embedded chat knows the keyboard is meant for it.
     <div
       data-side-chat-pane={threadRef.threadId}
-      className="flex min-h-0 flex-1 flex-col [&_.chat-composer-lane]:px-2 [&_.messages-timeline-scroll]:px-2"
+      className="flex min-h-0 flex-1 flex-col [&_.chat-composer-lane]:px-2 [&_.messages-timeline-scroll]:px-2 [&_[data-chat-composer-overlay=true].bottom-0]:bg-background"
     >
       <BackgroundThreadContext value>
         <ComposerHandleContext value={null}>
