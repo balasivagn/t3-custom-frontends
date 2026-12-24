@@ -244,7 +244,7 @@ export function SkipperDock() {
     return (
       <section
         aria-label={gt`Skipper`}
-        className="fixed top-0 right-0 bottom-0 z-40 flex flex-col border-l border-border bg-background"
+        className="fixed top-(--workspace-topbar-height) right-0 bottom-0 z-40 flex flex-col border-t border-l border-border bg-background"
         style={{ width: dockWidth }}
       >
         <div
