@@ -2,12 +2,14 @@
 
 Small add-ons for the [T3 Code](https://github.com/pingdotgg/t3code) desktop app, loaded through its **Use Custom Frontend** menu. This repo holds only the add-ons and a build script. The script downloads the T3 Code version you have installed, adds them and builds it.
 
-Not affiliated with T3 Tools.
+I built these for myself. If you have the same problems, take them, customise them and improve them. If you do improve one, open an issue or a pull request so everyone gets the use of it.
+
+Not an official T3 tool, and not affiliated with T3 Tools.
 
 | Add-on | What it does |
 |---|---|
 | `pr-threads` | On the Pull requests screen, each row shows the thread working on it, what that thread is doing, and opens it in one click. Finds threads on all your connected machines. |
-| `skipper` | A floating chat, bottom right, that manages your threads: names, new threads, settings, archiving. It asks before every change. |
+| `skipper` | One chat, bottom right, for whatever comes up in T3 Code: find a thread or a detail in one, see what needs you, start, set up, group or archive threads. Float it, resize it or dock it. It makes the changes you ask for without a confirmation step, and new Skipper threads run with full access. It is told to archive, never delete. |
 
 ## Set up a Mac
 

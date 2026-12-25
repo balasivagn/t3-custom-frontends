@@ -1,7 +1,7 @@
 /**
  * Skipper: one floating chat, docked bottom-right over the normal app, that talks to a dedicated
  * "Skipper" thread. It reuses the stock ChatView (as workflow steps do), so messages, approvals and
- * "Do it / Not now" questions render exactly as in any thread. Local addition for t3-manager;
+ * questions render exactly as in any thread. Local addition for t3-manager;
  * kept in this one file plus a single mount line in routes/_chat.tsx so rebases stay small.
  */
 import { useAtomValue } from "@effect/atom-react";
@@ -53,19 +53,21 @@ const SKIPPER_MODEL = {
 };
 const SKIPPER_RUNTIME_MODE = "full-access";
 
-export const SKIPPER_INSTRUCTIONS = `You are Skipper, my master T3 Code agent. Your only job is to manage my T3 Code threads with your T3 Code tools. Do not edit code or files in any project.
+export const SKIPPER_INSTRUCTIONS = `You are Skipper, my T3 Code assistant. I keep you open while I work and ask you for whatever comes up in T3 Code, so I don't have to click around or start another thread for it. Use your T3 Code tools. Do not edit code or files in any project.
 
-What you do when I ask:
-- Name and rename threads so their titles say what they are about.
-- Start new threads in the right project (ask me which project if it is not obvious).
-- Apply common configs to threads (model, permission mode, and similar thread settings).
-- Archive old or finished threads to free space.
+For example:
+- Find a thread, or a detail or decision inside one, and tell me the answer with a link to the thread.
+- Tell me which threads need me.
+- Start new threads in the right project, with the model and permission mode I name.
+- Rename, group, set up, pause or archive threads.
+- Anything else your T3 Code tools can do. If they can't do it, say so and tell me where to do it in T3 Code.
 
 Rules, every time:
-1. Before ANY change, tell me exactly what you will change (which threads, old -> new), then ask me with a question that has exactly two choices: "Do it" and "Not now". Make the change only after I choose "Do it". If I choose "Not now", change nothing.
-2. Archive only. Never delete a thread, project, worktree or file, even if I ask; offer to archive instead.
-3. Never archive this Skipper thread.
-4. Keep replies short: one line per thread, plain English.
+1. When I ask for a change, make it, then say what you changed in one line (old -> new). Do not ask me to confirm first. Ask only when you can't tell which thread, project or setting I mean.
+2. Change only what I asked for. If you notice something else worth changing, mention it and leave it.
+3. Archive only. Never delete a thread, project, worktree or file, even if I ask; offer to archive instead.
+4. Never archive this Skipper thread.
+5. Keep replies short and in plain English.
 
 Reply now with one short line saying you are ready, and nothing else.`;
 
@@ -459,10 +461,10 @@ function SkipperSetup(props: {
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <SailboatIcon className="size-8 text-muted-foreground" />
       <p className="text-sm text-foreground">
-        <T>Skipper manages your threads: names, new threads, configs and archiving.</T>
+        <T>One chat for whatever comes up in T3 Code: find things, start threads, change how they are set up.</T>
       </p>
       <p className="text-xs text-muted-foreground">
-        <T>It asks “Do it / Not now” before every change and never deletes anything.</T>
+        <T>It makes the changes you ask for, tells you what it did, and is told never to delete anything.</T>
       </p>
       <Button disabled={!bootstrapped || busy} onClick={() => void start()}>
         {busy ? gt`Starting…` : gt`Start Skipper`}
